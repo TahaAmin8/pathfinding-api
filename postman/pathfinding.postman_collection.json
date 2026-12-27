@@ -1,0 +1,1504 @@
+{
+  "info": {
+    "name": "Pathfinding API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Prima di lanciarla: npm run seed (database pulito). Le richieste vanno eseguite in ordine."
+  },
+  "item": [
+    {
+      "name": "1. Autenticazione (JWT RS256)",
+      "item": [
+        {
+          "name": "Senza token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/models"
+          }
+        },
+        {
+          "name": "Token non valido -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer abc.def.ghi"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/models"
+          }
+        },
+        {
+          "name": "Utente con credito esaurito -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "const j = pm.response.json();",
+                  "pm.test('messaggio', () => pm.expect(j.error).to.include('esauriti'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{nocreditToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/models"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Creazione modelli",
+      "item": [
+        {
+          "name": "Crea modello 4x4 (Alice) -> 201, costo 0.4",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('costo 16 celle x 0.025 = 0.4', () => pm.expect(j.cost).to.eql(0.4));",
+                  "pm.test('id uuid', () => pm.expect(j.model.id).to.match(/^[0-9a-f-]{36}$/));",
+                  "pm.test('opzioni salvate', () => pm.expect(j.model.options.heuristic).to.eql('Manhattan'));",
+                  "pm.collectionVariables.set('modelId', j.model.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test griglia\",\n  \"grid\": [\n    [\n      0,\n      0,\n      0,\n      0\n    ],\n    [\n      0,\n      1,\n      1,\n      0\n    ],\n    [\n      0,\n      0,\n      0,\n      0\n    ],\n    [\n      0,\n      0,\n      0,\n      0\n    ]\n  ],\n  \"diagonalAllowed\": false,\n  \"heuristic\": \"Manhattan\",\n  \"weight\": 1\n}"
+            },
+            "url": "{{baseUrl}}/models"
+          }
+        },
+        {
+          "name": "Griglia con valore 2 -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"KO\",\n  \"grid\": [\n    [\n      0,\n      2\n    ],\n    [\n      0,\n      0\n    ]\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/models"
+          }
+        },
+        {
+          "name": "Righe di lunghezza diversa -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"KO\",\n  \"grid\": [\n    [\n      0,\n      0\n    ],\n    [\n      0\n    ]\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/models"
+          }
+        },
+        {
+          "name": "Nome mancante -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grid\": [\n    [\n      0,\n      0,\n      0,\n      0\n    ],\n    [\n      0,\n      1,\n      1,\n      0\n    ],\n    [\n      0,\n      0,\n      0,\n      0\n    ],\n    [\n      0,\n      0,\n      0,\n      0\n    ]\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/models"
+          }
+        },
+        {
+          "name": "Euristica non valida -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"KO\",\n  \"grid\": [\n    [\n      0,\n      0,\n      0,\n      0\n    ],\n    [\n      0,\n      1,\n      1,\n      0\n    ],\n    [\n      0,\n      0,\n      0,\n      0\n    ],\n    [\n      0,\n      0,\n      0,\n      0\n    ]\n  ],\n  \"heuristic\": \"Foo\"\n}"
+            },
+            "url": "{{baseUrl}}/models"
+          }
+        },
+        {
+          "name": "Credito insufficiente (poor, 0.1 token) -> 402",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 402', () => pm.response.to.have.status(402));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{poorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Costoso\",\n  \"grid\": [\n    [\n      0,\n      0,\n      0\n    ],\n    [\n      0,\n      0,\n      0\n    ],\n    [\n      0,\n      0,\n      0\n    ]\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/models"
+          }
+        },
+        {
+          "name": "I miei modelli (Alice) -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('contiene il modello creato', () => pm.expect(j.map(m => m.id)).to.include(pm.collectionVariables.get('modelId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/models"
+          }
+        },
+        {
+          "name": "JSON scritto male -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{bad json"
+            },
+            "url": "{{baseUrl}}/models"
+          }
+        },
+        {
+          "name": "Nome troppo lungo (300 caratteri) -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"grid\": [[0]]}"
+            },
+            "url": "{{baseUrl}}/models"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Aggiornamenti",
+      "item": [
+        {
+          "name": "Proprietario aggiorna 1 cella -> accepted subito",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('accepted', () => pm.expect(j.status).to.eql('accepted'));",
+                  "pm.test('costo 0.35', () => pm.expect(j.cost).to.eql(0.35));",
+                  "pm.test('versione 2', () => pm.expect(j.newVersion).to.eql(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cells\": [\n    {\n      \"x\": 0,\n      \"y\": 3,\n      \"value\": 1\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/models/{{modelId}}/updates"
+          }
+        },
+        {
+          "name": "Altro utente chiede 2 celle -> pending, costo 0.7",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('pending', () => pm.expect(j.status).to.eql('pending'));",
+                  "pm.test('costo 0.7', () => pm.expect(j.cost).to.eql(0.7));",
+                  "pm.collectionVariables.set('reqApprove', j.requests[0].id); pm.collectionVariables.set('reqReject', j.requests[1].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cells\": [\n    {\n      \"x\": 3,\n      \"y\": 3,\n      \"value\": 1\n    },\n    {\n      \"x\": 1,\n      \"y\": 1,\n      \"value\": 0\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/models/{{modelId}}/updates"
+          }
+        },
+        {
+          "name": "Cella già con quel valore -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cells\": [\n    {\n      \"x\": 0,\n      \"y\": 0,\n      \"value\": 0\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/models/{{modelId}}/updates"
+          }
+        },
+        {
+          "name": "Cella fuori griglia -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cells\": [\n    {\n      \"x\": 9,\n      \"y\": 9,\n      \"value\": 1\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/models/{{modelId}}/updates"
+          }
+        },
+        {
+          "name": "Credito insufficiente (0.35 > 0.1) -> 402",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 402', () => pm.response.to.have.status(402));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{poorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cells\": [\n    {\n      \"x\": 3,\n      \"y\": 0,\n      \"value\": 1\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/models/{{modelId}}/updates"
+          }
+        },
+        {
+          "name": "Stato modello: pending presenti",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('hasPending true, 2 richieste', () => { pm.expect(j.hasPending).to.eql(true); pm.expect(j.pendingCount).to.eql(2); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/models/{{modelId}}/status"
+          }
+        },
+        {
+          "name": "Pending sui miei modelli (Alice): 2 nuove + 1 del seed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('contiene le 2 richieste di Bob', () => { const ids = j.map(r => r.id); pm.expect(ids).to.include(Number(pm.collectionVariables.get('reqApprove'))); pm.expect(ids).to.include(Number(pm.collectionVariables.get('reqReject'))); });",
+                  "pm.test('ognuna indica il modello', () => pm.expect(j[0].model.id).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/updates/pending"
+          }
+        },
+        {
+          "name": "Pending sui miei modelli (Bob) -> 0",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('nessuna', () => pm.expect(j.length).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/updates/pending"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Approvazione / rifiuto (bulk)",
+      "item": [
+        {
+          "name": "Non proprietario prova ad approvare -> 403",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.raw = JSON.stringify({ approve: [Number(pm.collectionVariables.get('reqApprove'))] });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approve\": [\n    0\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/updates/decide"
+          }
+        },
+        {
+          "name": "Body vuoto -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": "{{baseUrl}}/updates/decide"
+          }
+        },
+        {
+          "name": "approve non è un array -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"approve\": {}}"
+            },
+            "url": "{{baseUrl}}/updates/decide"
+          }
+        },
+        {
+          "name": "Alice approva una e rifiuta l'altra -> 200",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.raw = JSON.stringify({ approve: [Number(pm.collectionVariables.get('reqApprove'))], reject: [Number(pm.collectionVariables.get('reqReject'))] });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('esito', () => { pm.expect(j.approved.length).to.eql(1); pm.expect(j.rejected.length).to.eql(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approve\": [],\n  \"reject\": []\n}"
+            },
+            "url": "{{baseUrl}}/updates/decide"
+          }
+        },
+        {
+          "name": "Riprovare sulla stessa richiesta -> 409",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.raw = JSON.stringify({ approve: [Number(pm.collectionVariables.get('reqApprove'))] });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approve\": []\n}"
+            },
+            "url": "{{baseUrl}}/updates/decide"
+          }
+        },
+        {
+          "name": "Stato modello: niente più pending",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('nessun pending, versione 3', () => { pm.expect(j.hasPending).to.eql(false); pm.expect(j.version).to.eql(3); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/models/{{modelId}}/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Storico aggiornamenti",
+      "item": [
+        {
+          "name": "Tutti (accepted + rejected) -> 3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('3 risultati', () => pm.expect(j.length).to.eql(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/models/{{modelId}}/updates"
+          }
+        },
+        {
+          "name": "Solo accepted -> 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('2 risultati', () => pm.expect(j.length).to.eql(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/models/{{modelId}}/updates?status=accepted"
+          }
+        },
+        {
+          "name": "Solo rejected -> 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('1 risultati', () => pm.expect(j.length).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/models/{{modelId}}/updates?status=rejected"
+          }
+        },
+        {
+          "name": "Dopo una data (from) -> 3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('3 risultati', () => pm.expect(j.length).to.eql(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/models/{{modelId}}/updates?from=2000-01-01"
+          }
+        },
+        {
+          "name": "Prima di una data (to) nel passato -> 0",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('0 risultati', () => pm.expect(j.length).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/models/{{modelId}}/updates?to=2000-01-01"
+          }
+        },
+        {
+          "name": "Tra due date (from + to) -> 3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('3 risultati', () => pm.expect(j.length).to.eql(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/models/{{modelId}}/updates?from=2000-01-01&to=2100-01-01"
+          }
+        },
+        {
+          "name": "Data non valida -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/models/{{modelId}}/updates?from=ieri"
+          }
+        },
+        {
+          "name": "Status non valido -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/models/{{modelId}}/updates?status=boh"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Esecuzione modello (A*)",
+      "item": [
+        {
+          "name": "Esegui (0,0) -> (3,2) -> percorso, costo 5, tempo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('percorso trovato', () => { pm.expect(j.found).to.eql(true); pm.expect(j.path.length).to.be.above(1); });",
+                  "pm.test('costo percorso 5', () => pm.expect(j.pathCost).to.eql(5));",
+                  "pm.test('tempo presente', () => pm.expect(j.timeMs).to.be.a('number'));",
+                  "pm.test('addebito 0.4', () => pm.expect(j.tokensCharged).to.eql(0.4));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"start\": {\n    \"x\": 0,\n    \"y\": 0\n  },\n  \"goal\": {\n    \"x\": 3,\n    \"y\": 2\n  }\n}"
+            },
+            "url": "{{baseUrl}}/models/{{modelId}}/execute"
+          }
+        },
+        {
+          "name": "Start su un ostacolo -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"start\": {\n    \"x\": 1,\n    \"y\": 1\n  },\n  \"goal\": {\n    \"x\": 3,\n    \"y\": 2\n  }\n}"
+            },
+            "url": "{{baseUrl}}/models/{{modelId}}/execute"
+          }
+        },
+        {
+          "name": "Goal fuori griglia -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"start\": {\n    \"x\": 0,\n    \"y\": 0\n  },\n  \"goal\": {\n    \"x\": 10,\n    \"y\": 10\n  }\n}"
+            },
+            "url": "{{baseUrl}}/models/{{modelId}}/execute"
+          }
+        },
+        {
+          "name": "uuid non valido -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"start\": {\n    \"x\": 0,\n    \"y\": 0\n  },\n  \"goal\": {\n    \"x\": 1,\n    \"y\": 0\n  }\n}"
+            },
+            "url": "{{baseUrl}}/models/123/execute"
+          }
+        },
+        {
+          "name": "Modello inesistente -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"start\": {\n    \"x\": 0,\n    \"y\": 0\n  },\n  \"goal\": {\n    \"x\": 1,\n    \"y\": 0\n  }\n}"
+            },
+            "url": "{{baseUrl}}/models/00000000-0000-4000-8000-000000000000/execute"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Admin: ricarica",
+      "item": [
+        {
+          "name": "Utente normale -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"poor@example.com\",\n  \"credit\": 10\n}"
+            },
+            "url": "{{baseUrl}}/admin/recharge"
+          }
+        },
+        {
+          "name": "Admin ricarica poor di 10 -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('credito 10.1', () => pm.expect(j.credit).to.eql(10.1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"poor@example.com\",\n  \"credit\": 10\n}"
+            },
+            "url": "{{baseUrl}}/admin/recharge"
+          }
+        },
+        {
+          "name": "Credito negativo -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"poor@example.com\",\n  \"credit\": -5\n}"
+            },
+            "url": "{{baseUrl}}/admin/recharge"
+          }
+        },
+        {
+          "name": "Ricarica enorme (1e30) -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"poor@example.com\",\"credit\":1e30}"
+            },
+            "url": "{{baseUrl}}/admin/recharge"
+          }
+        },
+        {
+          "name": "Email sconosciuta -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nessuno@example.com\",\n  \"credit\": 5\n}"
+            },
+            "url": "{{baseUrl}}/admin/recharge"
+          }
+        },
+        {
+          "name": "Ora poor può creare il modello 3x3 -> 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{poorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ora si\",\n  \"grid\": [\n    [\n      0,\n      0,\n      0\n    ],\n    [\n      0,\n      0,\n      0\n    ],\n    [\n      0,\n      0,\n      0\n    ]\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/models"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "modelId",
+      "value": ""
+    },
+    {
+      "key": "reqApprove",
+      "value": ""
+    },
+    {
+      "key": "reqReject",
+      "value": ""
+    }
+  ]
+}
